@@ -2,6 +2,8 @@ package auth
 
 import (
 	"net/http"
+	"net/url"
+	"strings"
 
 	"go.laravel.com/internal/authguard"
 	"go.laravel.com/urls"
@@ -143,7 +145,11 @@ func redirectIntended(res *web.Response) *web.Response {
 			return nil
 		}
 		if intended, ok := r.Session().Pull[string](intendedKey); ok && intended != "" {
-			res.Header.Set("Location", intended)
+			// Validate the URL is safe before redirecting (defense in depth)
+			if isSafeRedirectURL(intended, r.Host) {
+				res.Header.Set("Location", intended)
+			}
+			// If URL is not safe, fallback location is already set by caller
 		}
 
 		return nil
@@ -151,9 +157,46 @@ func redirectIntended(res *web.Response) *web.Response {
 }
 
 // rememberIntended stores the page a GET request was for, so
-// RedirectIntended can return to it.
+// RedirectIntended can return to it. Only safe URLs (relative paths
+// or same-origin URLs) are stored to prevent open redirect attacks.
 func rememberIntended(r *web.Request) {
 	if r.Method == http.MethodGet && r.HasSession() {
-		r.Session().Put(intendedKey, r.FullURL())
+		targetURL := r.FullURL()
+
+		// Only store safe redirect URLs to prevent open redirect attacks
+		if isSafeRedirectURL(targetURL, r.Host) {
+			r.Session().Put(intendedKey, targetURL)
+		}
 	}
+}
+
+// isSafeRedirectURL validates that a URL is safe to redirect to.
+// It only allows relative URLs or URLs with the same host as the current request.
+// This prevents open redirect vulnerabilities where attackers could redirect
+// users to malicious external sites after authentication.
+func isSafeRedirectURL(targetURL string, requestHost string) bool {
+	// Allow relative URLs starting with / but not protocol-relative URLs (//)
+	if strings.HasPrefix(targetURL, "/") && !strings.HasPrefix(targetURL, "//") {
+		return true
+	}
+
+	// Reject protocol-relative URLs (//example.com)
+	if strings.HasPrefix(targetURL, "//") {
+		return false
+	}
+
+	// Parse the target URL
+	parsed, err := url.Parse(targetURL)
+	if err != nil {
+		// If URL is invalid, reject it
+		return false
+	}
+
+	// Allow empty host (relative URLs)
+	if parsed.Host == "" {
+		return true
+	}
+
+	// For absolute URLs, only allow same host
+	return parsed.Host == requestHost
 }
