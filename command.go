@@ -722,7 +722,8 @@ func explain(f *flag.Flag, err error) string {
 // splitOption splits a flag argument such as --verbose=2 into its name,
 // value, and whether = was present.
 func splitOption(arg string) (name, value string, hasValue bool) {
-	return strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
+	arg = strings.TrimLeft(arg, "-")
+	return strings.Cut(arg, "=")
 }
 
 // isHelp reports whether arg asks for help: -h, -help, or --help.

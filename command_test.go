@@ -1465,3 +1465,26 @@ func TestACommandRunsByItsAliases(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitOptionHandlesMultipleDashes(t *testing.T) {
+	for _, test := range []struct {
+		arg       string
+		wantName  string
+		wantValue string
+		wantHas   bool
+	}{
+		{"-v", "v", "", false},
+		{"--verbose", "verbose", "", false},
+		{"---verbose", "verbose", "", false},
+		{"-v=2", "v", "2", true},
+		{"--verbose=2", "verbose", "2", true},
+		{"---verbose=2", "verbose", "2", true},
+		{"--name=value", "name", "value", true},
+	} {
+		name, value, hasValue := splitOption(test.arg)
+		if name != test.wantName || value != test.wantValue || hasValue != test.wantHas {
+			t.Errorf("splitOption(%q) = (%q, %q, %v), want (%q, %q, %v)",
+				test.arg, name, value, hasValue, test.wantName, test.wantValue, test.wantHas)
+		}
+	}
+}
