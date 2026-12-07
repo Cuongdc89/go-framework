@@ -872,6 +872,26 @@ func TestCountPaginateAndPluckLeaveTheQueryAsItWas(t *testing.T) {
 	})
 }
 
+func TestSelectRawSelectSubAndSelectExistsLeaveTheQueryAsItWas(t *testing.T) {
+	each(t, func(t *testing.T, conn *db.DB) {
+		ctx := conn.Context(t.Context())
+		base := db.Table("dbtest_posts").On(conn).Select("id", "title")
+		want, _, err := base.ToSQL(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		countSub := db.Table("dbtest_posts").On(conn).SelectRaw("count(*)").WhereColumn("dbtest_posts.user_id", "=", "dbtest_users.id")
+		_ = base.SelectRaw("1 as one")
+		_ = base.SelectSub(countSub, "post_count")
+		_ = base.SelectExists(countSub, "has_posts")
+
+		if got, _, err := base.ToSQL(ctx); err != nil || got != want {
+			t.Errorf("after SelectRaw, SelectSub and SelectExists, the query is %s (%v), want %s", got, err, want)
+		}
+	})
+}
+
 func TestReadingAColumnTheRowsLackFails(t *testing.T) {
 	each(t, func(t *testing.T, conn *db.DB) {
 		ctx := conn.Context(t.Context())

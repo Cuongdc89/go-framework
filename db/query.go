@@ -248,6 +248,7 @@ func (q *Query) Reselect(columns ...string) *Query {
 // "count(*) as total".
 func (q *Query) SelectRaw(sql string, args ...any) *Query {
 	c := q.clone()
+	c.columns = slices.Grow(c.columns, 1)
 	c.columns = append(c.columns, unnamed(fixed(sql, args...)))
 
 	return c
@@ -269,6 +270,7 @@ func (q *Query) Distinct() *Query {
 //	users, err := db.Table("users").Select("name").SelectSub(posts, "posts_count").Get[User](ctx)
 func (q *Query) SelectSub(sub *Query, alias string) *Query {
 	c := q.clone()
+	c.columns = slices.Grow(c.columns, 1)
 	c.columns = append(c.columns, unnamed(subquery(sub, alias)))
 
 	return c
@@ -280,6 +282,7 @@ func (q *Query) SelectSub(sub *Query, alias string) *Query {
 //	users, err := db.Table("users").Select("name").SelectExists(posts, "has_posts").Get[User](ctx)
 func (q *Query) SelectExists(sub *Query, alias string) *Query {
 	c := q.clone()
+	c.columns = slices.Grow(c.columns, 1)
 	c.columns = append(c.columns, unnamed(func(conn *DB) (Expr, error) {
 		sql, args, err := sub.compileSelect(conn)
 		return Expr{SQL: "exists (" + sql + ") as " + conn.dialect.quotePart(alias), Args: args}, err
