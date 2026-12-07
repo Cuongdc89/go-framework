@@ -872,6 +872,25 @@ func TestCountPaginateAndPluckLeaveTheQueryAsItWas(t *testing.T) {
 	})
 }
 
+func TestJoinAndCrossJoinLeaveTheQueryAsItWas(t *testing.T) {
+	each(t, func(t *testing.T, conn *db.DB) {
+		ctx := conn.Context(t.Context())
+		base := db.Table("dbtest_posts").On(conn).Select("id")
+		want, _, err := base.ToSQL(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_ = base.Join("dbtest_users", "dbtest_users.id", "=", "dbtest_posts.user_id")
+		_ = base.LeftJoin("dbtest_comments", "dbtest_comments.post_id", "=", "dbtest_posts.id")
+		_ = base.CrossJoin("dbtest_tags")
+
+		if got, _, err := base.ToSQL(ctx); err != nil || got != want {
+			t.Errorf("after Join, LeftJoin and CrossJoin, the query is %s (%v), want %s", got, err, want)
+		}
+	})
+}
+
 func TestReadingAColumnTheRowsLackFails(t *testing.T) {
 	each(t, func(t *testing.T, conn *db.DB) {
 		ctx := conn.Context(t.Context())

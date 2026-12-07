@@ -331,7 +331,9 @@ func (q *Query) RightJoin(table, first, operator, second string) *Query {
 // and table.
 func (q *Query) CrossJoin(table string) *Query {
 	c := q.clone()
+	c.joined = slices.Grow(c.joined, 1)
 	c.joined = append(c.joined, table)
+	c.joins = slices.Grow(c.joins, 1)
 	c.joins = append(c.joins, func(conn *DB) (Expr, error) {
 		return Expr{SQL: "cross join " + conn.quote(table)}, nil
 	})
@@ -406,7 +408,9 @@ func (q *Query) joinOn(kind, table string, source fragment, on func(q *Query) *Q
 	}
 
 	c := q.clone()
+	c.joined = slices.Grow(c.joined, 1)
 	c.joined = append(c.joined, table)
+	c.joins = slices.Grow(c.joins, 1)
 	c.joins = append(c.joins, func(conn *DB) (Expr, error) {
 		table, err := source(conn)
 		if err != nil {
